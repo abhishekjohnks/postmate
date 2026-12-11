@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import func, select
 
 from app.core.config import today
-from app.models import Account, PaymentSchedule, PaymentTransaction
+from app.models import Account, PaymentReceipt, PaymentSchedule, PaymentTransaction
 from app.services.deposits import deposit_summary, financial_year
 from test_workflows import create_account, create_customer
 
@@ -16,6 +16,35 @@ def deposit(client, headers, account, amount, paid_date, key=None):
                        headers={**headers, 'Idempotency-Key': key or str(uuid4())},
                        json={'account_id': account['id'], 'amount': amount,
                              'payment_date': paid_date.isoformat(), 'method': 'cash'})
+
+
+def test_receipt_deposit_total_is_preserved_and_legacy_receipts_are_supported(client, db, actors):
+    import pypdfium2 as pdfium
+    owner = actors['test_staff_a']['headers']
+    admin = actors['test_admin']['headers']
+    account = create_account(client, db, owner, create_customer(client, owner), 'SSA')
+    first = deposit(client, owner, account, '100', today()).json()
+    second = deposit(client, owner, account, '500', today()).json()
+    first_receipt = db.get(PaymentReceipt, first['receipt_id'])
+    second_receipt = db.get(PaymentReceipt, second['receipt_id'])
+    assert Decimal(first_receipt.snapshot['total_deposited']) == 100
+    assert Decimal(second_receipt.snapshot['total_deposited']) == 600
+    assert client.post('/api/payments/' + first['id'] + '/reverse', headers=admin,
+                       json={'reason': 'Correct earlier payment'}).status_code == 200
+    third = deposit(client, owner, account, '250', today()).json()
+    assert Decimal(db.get(PaymentReceipt, third['receipt_id']).snapshot['total_deposited']) == 750
+    # Simulate a pre-update receipt without changing its original payment timestamp.
+    second_receipt.snapshot = {k: v for k, v in second_receipt.snapshot.items() if k != 'total_deposited'}
+    db.commit()
+    pdf = client.get('/api/receipts/' + second['receipt_id'] + '/pdf', headers=owner)
+    assert pdf.status_code == 200
+    with pdfium.PdfDocument(pdf.content) as document:
+        page = document[0]
+        text_page = page.get_textpage()
+        assert 'INR 600.00' in text_page.get_text_bounded()
+        text_page.close()
+        page.close()
+    assert 'total_deposited' not in second_receipt.snapshot
 
 
 @pytest.mark.parametrize('code', ['SSA', 'PPF'])

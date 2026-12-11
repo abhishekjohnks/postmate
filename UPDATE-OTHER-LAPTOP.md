@@ -1,5 +1,11 @@
 # Flexible deposits and dd/mm/yyyy update
 
+## Total deposited on receipts update (10 November 2026)
+
+Copy `backend/app/services/deposits.py`, `backend/app/services/ledger.py`, `backend/app/services/receipts.py`, and `backend/app/api/payments.py`, then restart the backend. Optional tests: `backend/tests/test_receipts.py` and `backend/tests/test_direct_deposits.py`. No migration or new dependency is required.
+
+Receipts show total deposited for that account after the payment was recorded, including that payment and excluding previously reversed payments. New receipts preserve this total in their immutable snapshot. Older receipts calculate the total from transaction timestamps as of their original payment entry. Later payments or reversals do not change the original total printed on a receipt; reversed receipts label it as the total after the original payment. Interest is not included.
+
 ## Receipt filename update (10 November 2026)
 
 Copy `backend/app/api/payments.py`, `frontend/src/utils/format.js`, and `frontend/src/pages/Payments.jsx` to the same paths on the other laptop and restart both servers. Receipt downloads now use `Customer Name - Payment Receipt.pdf`, including downloads from transaction history. Unsupported filename characters are removed. No migration, seed or dependency installation is needed.

@@ -8,7 +8,7 @@ from app.core.config import today
 from app.core.security import audit
 from app.models import Account, Customer, PaymentReceipt, PaymentTransaction, Scheme, User
 from app.repositories import account_for, customer_for, schedule_for
-from app.services.deposits import check_annual_limit
+from app.services.deposits import check_annual_limit, total_deposited
 
 
 def payment_status(schedule, as_of=None):
@@ -66,6 +66,7 @@ def record_payment(db, actor, payload, key):
         "amount": str(payload.amount), "payment_date": payload.payment_date.isoformat(),
         "method": payload.method, "reference": payload.reference,
         "due_date": schedule.due_date.isoformat(), "outstanding": str(outstanding - payload.amount),
+        "total_deposited": str(total_deposited(db, account.id)),
     }
     db.add(PaymentReceipt(transaction_id=transaction.id, snapshot=snapshot))
     audit(db, actor, "payment.recorded", "payment_transactions", transaction.id)

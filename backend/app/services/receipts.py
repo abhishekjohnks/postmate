@@ -75,7 +75,7 @@ class PaymentSummary(Flowable):
         canvas.drawCentredString(chip_x + chip_width / 2, 75, self.status)
 
 
-def render_receipt(receipt, reversed_at=None):
+def render_receipt(receipt, reversed_at=None, total_deposited=None):
     buffer = BytesIO()
     snapshot = receipt.snapshot
     width, height = A4
@@ -169,6 +169,9 @@ def render_receipt(receipt, reversed_at=None):
         details.append(("COLLECTED BY", snapshot["staff_name"]))
     if snapshot.get("reference"):
         details.append(("TRANSACTION REFERENCE", snapshot["reference"]))
+    deposited = snapshot.get("total_deposited", total_deposited)
+    details.append(("TOTAL DEPOSITED AFTER ORIGINAL PAYMENT" if reversed_at else "TOTAL DEPOSITED AFTER THIS PAYMENT",
+                    display_money(deposited) if deposited is not None else "Not recorded"))
     rows = []
     for index in range(0, len(details), 2):
         cells = [[paragraph(label, "label"), paragraph(value)] for label, value in details[index:index + 2]]

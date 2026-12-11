@@ -3,10 +3,22 @@ from decimal import Decimal
 
 from dateutil.relativedelta import relativedelta
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 
 from app.core.config import today
 from app.models import PaymentSchedule, PaymentTransaction
+
+
+def total_deposited(db, account_id, as_of=None):
+    query = select(func.coalesce(func.sum(PaymentTransaction.amount), 0)).join(PaymentSchedule).where(
+        PaymentSchedule.account_id == account_id)
+    if as_of is None:
+        query = query.where(PaymentTransaction.reversed_at.is_(None), PaymentTransaction.deleted_at.is_(None))
+    else:
+        # Legacy receipts retain the total as it stood when their payment was recorded.
+        query = query.where(PaymentTransaction.created_at <= as_of,
+                            or_(PaymentTransaction.reversed_at.is_(None), PaymentTransaction.reversed_at > as_of))
+    return db.scalar(query)
 
 
 def financial_year(day):

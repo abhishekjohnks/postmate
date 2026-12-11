@@ -13,6 +13,7 @@ def sample_receipt(**changes):
         "staff_name": "Anil Kumar", "staff_id": "STAFF-ID-INTERNAL-ONLY", "sequence": 7,
         "amount": "2500.00", "payment_date": "2026-10-28", "method": "bank_transfer",
         "reference": "BANK10284567", "due_date": "2026-10-28", "outstanding": "0.00",
+        "total_deposited": "17500.00",
         **changes,
     }
     return SimpleNamespace(receipt_number="PM-2B071C5CA12741C0BAC15FE5DAEE3C2A",
@@ -35,6 +36,8 @@ def test_receipt_removes_internal_ids_and_preserves_payment_details(outstanding,
         for required in ["PostMate", "Meera Nair", "RD1234567890", "INR 2,500.00", "28 Oct 2026", "Anil Kumar", "Bank Transfer", status, "not an official India Post receipt"]:
             assert required in text
         assert "OUTSTANDING FOR THIS INSTALMENT" in text if not reversed_payment else "excluded from current collections" in text
+        assert "TOTAL DEPOSITED AFTER" in text
+        assert "INR 17,500.00" in text
         text_page.close()
         page.close()
 
